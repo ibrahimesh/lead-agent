@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заявки</title>
+<style>
+:root{color-scheme:light;--ink:#1c1b2b;--hot:#ff5a36;--warm:#ffc53d;--cold:#8fc7f5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:17px/1.45 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;color:var(--ink);background:#fff;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;padding:20px 24px}
+h1{font-size:30px;line-height:1.1}
+header a{color:var(--ink);font-weight:600;text-underline-offset:4px}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+section{padding:20px 24px 40px}
+#hot{background:var(--hot)}#warm{background:var(--warm)}#cold{background:var(--cold)}
+h2{font-size:22px;display:flex;justify-content:space-between;margin-bottom:16px}
+article{background:#fff;padding:16px;margin-bottom:12px;border-radius:4px;overflow-wrap:anywhere}
+article h3{font-size:19px;line-height:1.25;margin-bottom:10px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
+dt{color:#5d5b70}
+.why{margin-top:12px;padding-top:10px;border-top:1px solid #1c1b2b2b;font-size:15px}
+time{display:block;margin-top:8px;font-size:14px;color:#5d5b70}
+.empty{font-size:16px}
+#offline{background:var(--ink);color:#fff;padding:10px 24px}
+@media(max-width:800px){main{grid-template-columns:1fr}section{padding-bottom:24px}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Заявки</h1><a id="csv" href="/leads.csv" download>Скачать таблицу для Excel</a></header>
+<p id="offline" role="status" hidden>Программа остановлена. Запусти её снова, и список обновится.</p>
+<main>
+<section id="hot"><h2>Горячие <span></span></h2><div></div></section>
+<section id="warm"><h2>Тёплые <span></span></h2><div></div></section>
+<section id="cold"><h2>Холодные <span></span></h2><div></div></section>
+</main>
+<script>
+const RU={title:n=>n?`Заявки: ${n}`:'Заявок пока нет',hot:'Горячие',warm:'Тёплые',cold:'Холодные',name:'Имя',budget:'Бюджет',deadline:'Срок',contact:'Контакт',none:'не назвал',empty:'Напиши боту, и заявка появится здесь.',csv:'Скачать таблицу для Excel',offline:'Программа остановлена. Запусти её снова, и список обновится.'};
+const EN={title:n=>n?`Leads: ${n}`:'No leads yet',hot:'Hot',warm:'Warm',cold:'Cold',name:'Name',budget:'Budget',deadline:'Deadline',contact:'Contact',none:'not given',empty:'Write to the bot and the lead will appear here.',csv:'Download table for Excel',offline:'The app is stopped. Start it again and the list will refresh.'};
+const lang=new URLSearchParams(location.search).get('lang')||(/^(ru|az|uk|be|kk)/.test(navigator.language)?'ru':'en');
+const T=lang==='en'?EN:RU;
+document.documentElement.lang=lang;document.title=T.title(1).split(':')[0];
+document.getElementById('title').textContent=document.title;
+document.getElementById('csv').textContent=T.csv;document.getElementById('offline').textContent=T.offline;
+for(const id of ['hot','warm','cold'])document.querySelector(`#${id} h2`).firstChild.textContent=T[id]+' ';
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+function card(l){
+  const a=el('article');a.append(el('h3',l.need));
+  const d=el('dl');
+  for(const [k,v] of [[T.name,l.name],[T.budget,l.budget],[T.deadline,l.deadline],[T.contact,l.contact]])
+    d.append(el('dt',k),el('dd',v||T.none));
+  a.append(d);
+  if(l.reason)a.append(el('p',l.reason,'why'));
+  a.append(el('time',new Date(l.createdAt).toLocaleString(lang,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})));
+  return a;
+}
+let shown='';
+async function refresh(){
+  try{
+    const r=await fetch('/api/leads');if(!r.ok)throw 0;
+    const text=await r.text();
+    document.getElementById('offline').hidden=true;
+    if(text===shown)return;shown=text;
+    const leads=JSON.parse(text);
+    document.getElementById('title').textContent=T.title(leads.length);
+    for(const id of ['hot','warm','cold']){
+      const s=document.getElementById(id),mine=leads.filter(l=>l.score===id);
+      s.querySelector('span').textContent=mine.length;
+      s.querySelector('div').replaceChildren(...(mine.length?mine.map(card):[el('p',T.empty,'empty')]));
+    }
+  }catch{document.getElementById('offline').hidden=false}
+}
+refresh();setInterval(refresh,3000);
+</script>
+</body>
+</html>
