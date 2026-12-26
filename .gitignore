@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+*.user
+secrets.json
+leads.jsonl
+owner.txt
